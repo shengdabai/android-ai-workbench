@@ -20,15 +20,15 @@ func render(name: String, width: Int, height: Int, rows: Int, dense: Bool) throw
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
     NSColor.white.setFill()
     NSBezierPath(rect: NSRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height))).fill()
-    let font = dense ? NSFont.monospacedSystemFont(ofSize: 16, weight: .regular)
+    let font = dense ? NSFont.systemFont(ofSize: 18)
                      : NSFont.systemFont(ofSize: 27)
     let style: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.black]
     for index in 0..<rows {
         let marker = String(format: "A1 ROW %03d", index)
         let y = height - 80 - index * (dense ? 23 : 37)
-        for column in 0..<(dense ? 5 : 1) {
-            let suffix = dense ? " COL \(column) WORK PLAN REPORT NOTES" : " DOCUMENT CHECK"
-            let x = dense ? 16 + column * 387 : 80
+        for column in 0..<(dense ? 2 : 1) {
+            let suffix = dense ? " COL \(column) WORKBENCH REPORT ALPHA BRAVO CHARLIE DELTA ECHO FOXTROT" : " DOCUMENT CHECK"
+            let x = dense ? 32 + column * 960 : 80
             ((marker + suffix) as NSString).draw(at: NSPoint(x: CGFloat(x), y: CGFloat(y)),
                                                  withAttributes: style)
         }
