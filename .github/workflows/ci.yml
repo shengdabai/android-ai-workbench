@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene-and-secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check internal artifacts and conflict markers
+        run: |
+          if git ls-files | grep -E '(^|/)(\.env($|\.)|\.omc/|\.claude/|\.pipeline-state\.json$)'; then
+            echo "Forbidden internal or secret file tracked"
+            exit 1
+          fi
+          if git grep -nE '^(<{7}|>{7})( |$)' -- ':!*.lock'; then
+            echo "Unresolved conflict markers found"
+            exit 1
+          fi
+
+  test-macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure ffmpeg installed
+        run: command -v ffmpeg >/dev/null || brew install ffmpeg
+      - name: Run Python unit tests
+        run: python3 -B -m unittest discover -v
+      - name: Typecheck Apple Vision helper
+        run: /usr/bin/swiftc -typecheck vision.swift
+      - name: Check shell script syntax
+        run: bash -n android/build.sh android/fetch-deps.sh termux-shortcuts.sh
