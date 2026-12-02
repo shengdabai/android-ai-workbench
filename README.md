@@ -57,11 +57,11 @@ Turn any spare **Android 6.0+ phone (API 23+, ARM64 or ARMv7)** into a **USB-tet
 bash ./android/build.sh --unsigned
 ```
 
-如需签名发布版（推荐用于持久升级不掉权限）：
+如需签名发布版（推荐用于持久升级不掉权限；两个变量均须使用**绝对路径**，或直接使用 `"$HOME/..."`，不要写成带引号的 `"~/..."`）：
 
 ```bash
-export WORKBENCH_KEYSTORE=~/.local/share/android-workbench/release.p12
-export WORKBENCH_KEYPASS_FILE=~/.local/share/android-workbench/release.pass
+export WORKBENCH_KEYSTORE="$HOME/path/to/signing-keystore"
+export WORKBENCH_KEYPASS_FILE="$HOME/path/to/signing-pin-file"
 bash ./android/build.sh
 adb install -r android/.build/android-workbench.apk
 ```
