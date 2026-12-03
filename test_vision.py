@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -103,6 +104,31 @@ class VisionTests(unittest.TestCase):
         self.assertEqual(result["qr_codes"], ["https://example.invalid/wb-scan?q=offline"])
         self.assertIn("ocr", result)
         self.assertNotIn("qr_codes", self.analyze("qr.jpg", ocr=False))
+
+    def test_closed_stderr_still_outputs_single_valid_json(self):
+        result = subprocess.run(
+            [SWIFT, str(VISION), "--ocr", str(self.directory / "small.jpg")],
+            stdout=subprocess.PIPE,
+            text=True,
+            timeout=90,
+            preexec_fn=lambda: os.close(2),
+        )
+        self.assertEqual(result.returncode, 0)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["ocr"]["processed_max_edge"], 640)
+
+    def test_closed_stderr_invalid_jpeg_exits_nonzero_with_empty_stdout(self):
+        bad_jpeg = self.directory / "invalid.jpg"
+        bad_jpeg.write_bytes(b"not-a-valid-jpeg")
+        result = subprocess.run(
+            [SWIFT, str(VISION), "--ocr", str(bad_jpeg)],
+            stdout=subprocess.PIPE,
+            text=True,
+            timeout=90,
+            preexec_fn=lambda: os.close(2),
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
 
 
 if __name__ == "__main__":

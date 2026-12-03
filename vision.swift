@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import ImageIO
 import Vision
@@ -142,15 +143,58 @@ private func analyze(_ image: CGImage, includeText: Bool) throws -> PhotoAnalysi
                          qrCodes: codes.isEmpty ? nil : codes)
 }
 
+private func writeAll(_ data: Data, to fd: Int32) -> Bool {
+    return data.withUnsafeBytes { rawBuffer -> Bool in
+        guard let base = rawBuffer.baseAddress else { return true }
+        var offset = 0
+        while offset < rawBuffer.count {
+            let written = Darwin.write(fd, base.advanced(by: offset), rawBuffer.count - offset)
+            if written < 0 {
+                if errno == EINTR { continue }
+                return false
+            }
+            if written == 0 { return false }
+            offset += written
+        }
+        return true
+    }
+}
+
 private func fail(_ message: String, status: Int32) -> Never {
-    FileHandle.standardError.write(Data((message + "\n").utf8))
+    if fcntl(STDERR_FILENO, F_GETFD) != -1 {
+        _ = writeAll(Data((message + "\n").utf8), to: STDERR_FILENO)
+    }
     exit(status)
+}
+
+Darwin.signal(SIGPIPE, SIG_IGN)
+let stderrWasClosed = (fcntl(STDERR_FILENO, F_GETFD) == -1)
+let jsonFD = fcntl(STDOUT_FILENO, F_DUPFD_CLOEXEC, 3)
+guard jsonFD >= 0 else {
+    fail("无法初始化标准输出通道。", status: 1)
+}
+let devNull = open("/dev/null", O_WRONLY | O_CLOEXEC)
+guard devNull >= 0, dup2(devNull, STDOUT_FILENO) >= 0 else {
+    if devNull >= 0 { Darwin.close(devNull) }
+    Darwin.close(jsonFD)
+    fail("无法重定向标准输出通道。", status: 1)
+}
+if stderrWasClosed && devNull != STDERR_FILENO {
+    guard dup2(devNull, STDERR_FILENO) >= 0 else {
+        Darwin.close(devNull)
+        Darwin.close(jsonFD)
+        fail("无法重定向标准错误通道。", status: 1)
+    }
+}
+if devNull != STDERR_FILENO {
+    Darwin.close(devNull)
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 let includeText = arguments.contains("--ocr")
 let paths = arguments.filter { !$0.hasPrefix("-") }
 guard paths.count == 1, arguments.count == (includeText ? 2 : 1) else {
+    Darwin.close(jsonFD)
     fail("用法：swift vision.swift [--ocr] 照片.jpg", status: 2)
 }
 
@@ -158,10 +202,17 @@ do {
     let image = try loadJPEG(at: paths[0], maxEdge: includeText ? ocrMaxEdge : classificationMaxEdge)
     let result = try analyze(image, includeText: includeText)
     let encoded = try JSONEncoder().encode(result)
-    FileHandle.standardOutput.write(encoded)
-    FileHandle.standardOutput.write(Data([10]))
+    var payload = encoded
+    payload.append(10)
+    guard writeAll(payload, to: jsonFD) else {
+        Darwin.close(jsonFD)
+        fail("写入识别结果失败。", status: 1)
+    }
+    Darwin.close(jsonFD)
 } catch PhotoError.invalidJPEG {
+    Darwin.close(jsonFD)
     fail("需要一张有效的 JPEG，文件上限为 16 MiB，每边最多 4096 像素。", status: 1)
 } catch {
+    Darwin.close(jsonFD)
     fail("本机图像识别失败（\((error as NSError).domain) \((error as NSError).code)）。", status: 1)
 }
