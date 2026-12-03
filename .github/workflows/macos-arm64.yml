@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   test-macos:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Ensure ffmpeg installed

@@ -125,7 +125,7 @@ adb install -r android/.build/android-workbench.apk
 ```bash
 python3 -B -m unittest discover -v
 /usr/bin/swiftc -typecheck vision.swift
-bash -n android/build.sh android/fetch-deps.sh termux-shortcuts.sh
+bash -n android/build.sh && bash -n android/fetch-deps.sh && bash -n termux-shortcuts.sh
 ```
 
 更多架构边界与恢复机制说明见 [DESIGN.md](DESIGN.md)。
