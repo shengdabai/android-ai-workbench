@@ -1,8 +1,8 @@
 # Android AI Workbench
 
-Turn any spare **Android 6.0+ phone (API 23+, ARM64 or ARMv7)** into a **USB-tethered offline AI workbench, voice command controller, scanner/OCR terminal, and Termux companion for macOS**.
+Turn a compatible **Android 6.0+ phone (API 23+)** into a **USB-tethered offline AI workbench, voice command controller, scanner/OCR terminal, and Termux companion for macOS**.
 
-把任意闲置的 **Android 6.0+ 手机（支持 ARM64 / ARMv7）** 改造成 Mac 的 **USB 专属离线 AI 工作台、按住说话语音控制器、离线纸面识字/扫码终端与 Termux 命令入口**。
+把兼容的 **Android 6.0+ 手机** 改造成 Mac 的 **USB 专属离线 AI 工作台、按住说话语音控制器、离线纸面识字/扫码终端与 Termux 命令入口**。
 
 ---
 
@@ -24,7 +24,7 @@ Turn any spare **Android 6.0+ phone (API 23+, ARM64 or ARMv7)** into a **USB-tet
 
 ## 核心特性（简体中文）
 
-- **兼容任意闲置安卓手机（Android 6.0 / API 23 及以上）**：构建脚本自动打包 `arm64-v8a`、`armeabi-v7a`、`x86`、`x86_64` 原生库；支持 `./station.py enroll` 绑定目标 USB 设备（单台连接时也可自动识别）。
+- **支持兼容的 Android 6.0 / API 23 及以上设备**：构建脚本自动打包 `arm64-v8a`、`armeabi-v7a`、`x86`、`x86_64` 原生库；支持 `./station.py enroll` 绑定目标 USB 设备（单台连接时也可自动识别）。
 - **离线优先与零敏感凭据落盘**：手机端不存任何云端 API Key；所有语音、图像、文字速记均经由 **USB ADB** 与本机回环反向隧道（`127.0.0.1`）在手机与 Mac 之间流转，断线期间留存在手机私有目录，重连后经原子校验与 `F_FULLFSYNC` 确认入箱。
 - **手机原生独立功能（脱离 Mac 也可用）**：
   - **本机纸面识字**：调用 Tesseract4Android（横排 `chi_sim`/`eng` + 竖排 `chi_sim_vert`），可编辑并保存为草稿或速记。
@@ -33,7 +33,7 @@ Turn any spare **Android 6.0+ phone (API 23+, ARM64 or ARMv7)** into a **USB-tet
 - **Mac 侧 AI 增强（`./station.py desk`）**：
   - **按住说话语音控制**：按住手机音量减键或屏幕按钮说话，由 Mac 本地 SenseVoice 离线识别并执行已登记指令（如 `手机状态`、`拍照`、`识别画面`、`拍照识字`、`查看额度`、`记录选题 ...`、`家庭状态`）。
   - **Apple Vision + 竖排汉字识字入箱**：自动识别高分辨率纸面照片中的文字与文本二维码，整理至本机私有 `state/inbox/`，支持关键词检索与导出 Markdown。
-  - **Termux 安全命令桥（`awbctl`）**：在手机 Termux 中运行 `~/awbctl mac-status`、`~/awbctl phone-status`、`~/awbctl camera-back`、`~/awbctl quota` 等白名单命令，仅限本机回环 + 每次启动随机一次性 Bearer Token。
+  - **Termux 安全命令桥（`awbctl`）**：在手机 Termux 中运行 `~/awbctl mac-status`、`~/awbctl phone-status`、`~/awbctl camera-back`、`~/awbctl quota` 等白名单命令，仅限本机回环 + 每次启动生成的会话级 Bearer Token。
 
 ---
 
@@ -120,7 +120,16 @@ adb install -r android/.build/android-workbench.apk
 
 ---
 
+## 项目地图 / Project map
+
+- [Android 客户端](android/)保存应用源码、构建入口和依赖校验清单。
+- [station.py](station.py) 是 Mac 侧 CLI 入口。[desk.py](desk.py) 管理本机工作台进程，[usb_bridge.py](usb_bridge.py) 管理设备桥接。
+- [vision.swift](vision.swift) 是 Mac 侧 OCR 辅助程序，[work_inbox.py](work_inbox.py) 管理本机收件箱。
+- [DESIGN.md](DESIGN.md) 说明架构、隐私边界和实际设备复验。
+
 ## 测试与验证 / Verification
+
+在 Mac 上运行完整验证需具备 Python 3、`ffmpeg` 和可用的 Swift 工具链。没有安卓手机或账号也能运行这组检查：
 
 ```bash
 python3 -B -m unittest discover -v
@@ -128,4 +137,12 @@ python3 -B -m unittest discover -v
 bash -n android/build.sh && bash -n android/fetch-deps.sh && bash -n termux-shortcuts.sh
 ```
 
-更多架构边界与恢复机制说明见 [DESIGN.md](DESIGN.md)。
+Python 用例包括合成音频、替身 USB、临时处理进程和回环请求。Mac 上的 Vision 用合成图片测试 OCR 和二维码，另有独立的 Swift 类型检查。Shell 检查只解析语法，不执行构建、下载或安装。见 [Linux CI](.github/workflows/ci.yml) 和 [macOS CI](.github/workflows/macos-arm64.yml)。
+
+这些检查不验收真实 USB、设备权限、签名安装、语音模型、Codex 账号或 Home Assistant。Codex 额度查询和可选 Home Assistant 状态属于运行时操作，不属于离线验证。不要用真实语音、照片、状态文件或会话令牌测试文档入口。
+
+The verification commands use synthetic media and fixture state. They do not validate a real device, installed APK, account, or external service.
+
+## 许可证 / License
+
+项目使用 [MIT License](LICENSE)。Android 附带依赖与模型的声明见 [第三方许可](android/assets/licenses/)。
